@@ -1,0 +1,54 @@
+# Security & Risk
+
+Bagian Security & Risk disusun untuk memastikan data dan aplikasi UMKMGo terlindungi serta hanya dapat diakses oleh pengguna yang memiliki kewenangan. Perancangan ini mengacu pada tiga aktor utama, yaitu **pengunjung**, **pelaku UMKM**, dan **admin**, serta tujuh entitas data yang telah ditetapkan dalam ERD.
+
+ 1. Klasifikasi Data
+
+| No. | Data | Entitas | Klasifikasi | Keterangan |
+|----:|------|---------|-------------|------------|
+| 1 | Data Pengguna | User | Rahasia | Berisi informasi akun, email, dan password pengguna. |
+| 2 | Data Profil UMKM | UMKM | Publik | Berisi nama usaha, deskripsi, alamat, dan informasi kontak yang ditampilkan kepada pengunjung setelah diverifikasi. |
+| 3 | Data Kategori | Kategori | Publik | Berisi informasi kategori usaha yang digunakan untuk pengelompokan UMKM. |
+| 4 | Data Paket Langganan | Paket Langganan | Internal | Berisi informasi paket layanan, harga, durasi, dan status paket yang dikelola admin. |
+| 5 | Data Langganan | Langganan | Rahasia | Berisi informasi masa berlaku dan status langganan setiap UMKM. |
+| 6 | Data Pembayaran | Pembayaran | Sangat Rahasia | Berisi nominal pembayaran, bukti transfer, dan status verifikasi pembayaran. |
+| 7 | Data Foto UMKM | Foto UMKM | Publik | Berisi foto usaha atau produk yang ditampilkan pada profil UMKM setelah disetujui. |
+
+
+2. Matriks Hak Akses
+
+Matriks hak akses digunakan untuk menentukan kewenangan setiap aktor dalam melihat, menambah, mengubah, dan menghapus data pada sistem UMKMGo.
+
+Keterangan: `R` = Read (melihat), `C` = Create (menambah), `U` = Update (mengubah), `D` = Delete (menghapus), `V` = Verify (memverifikasi), `-` = tidak memiliki akses.
+
+| No | Data | Pengunjung | Pelaku UMKM | Admin |
+|---:|------|------------|-------------|-------|
+| 1 | User | - | R, U (akun sendiri) | R, C, U, D |
+| 2 | UMKM | R (terverifikasi) | R, C, U (milik sendiri) | R, C, U, D, V |
+| 3 | Kategori | R | R | R, C, U, D |
+| 4 | Paket Langganan | - | R | R, C, U, D |
+| 5 | Langganan | - | R (milik sendiri) | R, C, U, D |
+| 6 | Pembayaran | - | R, C (milik sendiri) | R, U, V |
+| 7 | Foto UMKM | R (terverifikasi) | R, C, U, D (milik sendiri) | R, U, D |
+
+ 3. Identifikasi Risiko Awal
+
+| No | Risiko | Dampak | Tingkat Risiko | Mitigasi Awal |
+|---:|--------|--------|----------------|---------------|
+| 1 | Akses tidak sah ke akun pengguna | Data akun dan informasi UMKM dapat diakses oleh pihak yang tidak berwenang. | Tinggi | Menerapkan autentikasi, password hashing, dan pembatasan hak akses berdasarkan peran. |
+| 2 | Kebocoran data pembayaran | Bukti transfer dan informasi pembayaran dapat diketahui pihak yang tidak berwenang. | Tinggi | Membatasi akses bukti pembayaran hanya kepada pemilik UMKM dan admin. |
+| 3 | Manipulasi data UMKM | Informasi profil dan identitas usaha dapat diubah tanpa izin. | Tinggi | Menerapkan verifikasi admin dan pembatasan pengelolaan data berdasarkan kepemilikan akun. |
+| 4 | Kehilangan data | Data UMKM, langganan, dan pembayaran dapat hilang akibat kerusakan sistem atau kesalahan pengelolaan. | Tinggi | Melakukan pencadangan basis data dan menyediakan mekanisme pemulihan data. |
+| 5 | Ketidakkonsistenan data | Terjadi perbedaan atau ketidaksesuaian informasi antarentitas dalam basis data. | Sedang | Menggunakan basis data terpusat dan menerapkan validasi serta relasi antarentitas. |
+| 6 | Penyalahgunaan hak akses | Pengguna dapat mengakses atau mengubah data di luar kewenangannya. | Tinggi | Menerapkan otorisasi berbasis peran dan pengujian hak akses setiap modul. |
+
+4. Tindak Lanjut
+
+Berdasarkan hasil klasifikasi data, matriks hak akses, dan identifikasi risiko awal, tindak lanjut yang perlu dilakukan adalah:
+
+1. Menerapkan autentikasi dan otorisasi berbasis peran untuk membatasi akses pengunjung, pelaku UMKM, dan admin.
+2. Melindungi data sensitif, khususnya password, bukti pembayaran, dan informasi langganan melalui mekanisme pengamanan yang sesuai.
+3. Menerapkan proses verifikasi admin terhadap data UMKM dan pembayaran sebelum statusnya dinyatakan valid.
+4. Menyediakan mekanisme backup dan recovery secara berkala untuk mengurangi risiko kehilangan data.
+5. Menggunakan HTTPS untuk melindungi komunikasi antara pengguna dan website.
+6. Melakukan pengujian keamanan terhadap login, hak akses, dan pembatasan akses data pada setiap modul aplikasi.

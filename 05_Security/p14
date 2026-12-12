@@ -1,0 +1,115 @@
+# Arsitektur Keamanan UMKMGo
+
+1. Tujuan dan prinsip
+Arsitektur keamanan dirancang untuk mendukung NFR-06, AP-02 (akses berbasis peran), dan AP-06 (verifikasi admin), sesuai batasan teknologi UMKMGo.
+
+Prinsip:
+1. Hak akses minimum (least privilege).
+2. Default deny: akses ditolak kecuali diizinkan secara eksplisit.
+3. Pertahanan berlapis (defense in depth).
+4. Aman secara bawaan (secure by default).
+5. Pemisahan tugas antara pelaku UMKM dan admin.
+6. Sederhana dan memanfaatkan fitur bawaan Laravel bila memungkinkan.
+
+2. Lapisan keamanan
+
+| Lapisan | Komponen | Kontrol |
+|---|---|---|
+| Klien | Browser | Cookie aman; data sensitif tidak ditempatkan pada URL |
+| Transport | HTTPS (SSL/TLS) | Enkripsi komunikasi |
+| Web server | Apache pada shared hosting | Redirect HTTPS, blokir `.env` dan direktori sistem, header keamanan jika didukung |
+| Aplikasi | Laravel, PHP, Blade | Autentikasi, otorisasi, validasi input |
+| Data | MySQL dan file storage | Akun DB hak minimum, storage privat, backup terenkripsi |
+| Operasional | Git/GitHub, cron | Backup, audit log, pembaruan komponen, repository privat |
+
+3. Alur pemeriksaan permintaan
+1. Browser mengirim permintaan melalui HTTPS.
+2. Apache meneruskan ke Laravel; akses langsung ke `.env` dan direktori sistem diblokir.
+3. Rute non-publik melewati middleware autentikasi.
+4. Middleware peran memeriksa role.
+5. Policy/Gate memeriksa kepemilikan record.
+6. Input divalidasi dan hanya atribut yang diizinkan diproses.
+7. Akses database menggunakan Eloquent/query berparameter. Berkas Sangat Rahasia hanya disajikan oleh controller terotorisasi.
+8. Kejadian penting dicatat pada audit log tanpa merekam password atau isi bukti pembayaran.
+
+4. Autentikasi
+
+| ID | Kontrol | Rancangan |
+|---|---|---|
+| AUT-01 | Login wajib untuk data non-publik | Pelaku UMKM dan admin wajib login; pengunjung hanya portal publik |
+| AUT-02 | Registrasi terkendali | Registrasi publik hanya membuat role pelaku UMKM; role ditetapkan server-side |
+| AUT-03 | Penyimpanan password | Hash satu arah menggunakan Hash Laravel (bcrypt atau Argon2id bila tersedia); password asli tidak disimpan |
+| AUT-04 | Kebijakan password (usulan) | Admin minimal 15 karakter dan pelaku UMKM minimal 12 karakter; angka ini perlu disahkan |
+| AUT-05 | Pembatasan percobaan login | Usulan 5 percobaan per menit per kombinasi email dan IP; pesan kesalahan generik |
+| AUT-06 | Manajemen sesi | Regenerasi session ID setelah login; cookie HttpOnly, SameSite=Lax, Secure pada HTTPS; logout menghapus sesi |
+| AUT-07 | Proteksi CSRF | Token CSRF pada seluruh form yang mengubah data |
+| AUT-08 | Pemulihan akun (usulan) | Tautan reset password berbatas waktu dan sekali pakai; bergantung layanan email hosting |
+| AUT-09 | Akun admin | Tidak dibuat melalui registrasi publik, individual, tidak dibagikan; 2FA direkomendasikan sebagai peningkatan |
+
+5. Otorisasi
+
+| ID | Kontrol | Rancangan |
+|---|---|---|
+| OTO-01 | RBAC server-side | Middleware Laravel memeriksa role `admin` atau `pelaku_umkm` |
+| OTO-02 | Default deny | Rute non-publik memerlukan login; rute admin hanya untuk admin |
+| OTO-03 | Pemeriksaan kepemilikan | Policy/Gate dan query dibatasi pada data milik pengguna yang login; mencegah IDOR |
+| OTO-04 | Filter data publik | Hanya UMKM dan Foto UMKM terverifikasi yang ditampilkan |
+| OTO-05 | Mass assignment protection | Atribut sensitif seperti role, id_user, status_verifikasi, status_langganan, status_pembayaran, dan jumlah_pembayaran ditetapkan server |
+| OTO-06 | Alur status terkontrol | Status verifikasi, pembayaran, dan langganan hanya berubah melalui transisi sah oleh admin |
+| OTO-07 | Pemisahan tugas dan jejak | Pelaku mengunggah bukti; admin memverifikasi; identitas admin dan waktu dicatat |
+
+Menyembunyikan menu pada antarmuka bukan kontrol otorisasi. Pemeriksaan harus dilakukan di sisi server.
+
+6. Enkripsi dan perlindungan data
+
+| ID | Kontrol | Rancangan |
+|---|---|---|
+| ENK-01 | Data in transit | HTTPS (TLS 1.2 atau lebih baru), redirect HTTP ke HTTPS, HSTS bila dapat diatur |
+| ENK-02 | Password | Hash satu arah, bukan enkripsi yang dapat dibalik |
+| ENK-03 | Data at-rest database | Enkripsi disk/database bergantung penyedia hosting dan harus diverifikasi; gunakan akun DB hak minimum |
+| ENK-04 | Berkas Sangat Rahasia | Bukti pembayaran di storage privat di luar direktori publik, nama acak, akses melalui controller terotorisasi |
+| ENK-05 | Rahasia sistem | `.env`, `APP_KEY`, kredensial database tidak masuk Git; ganti jika diduga bocor |
+| ENK-06 | Backup terenkripsi | Enkripsi arsip sebelum keluar dari server; kunci disimpan terpisah |
+| ENK-07 | Data pada URL dan log | Data Rahasia/Sangat Rahasia tidak boleh masuk URL, query string, atau log |
+
+7. Backup dan pemulihan
+Frekuensi dan retensi di bawah merupakan usulan yang perlu disetujui dan diverifikasi terhadap kemampuan penyedia hosting.
+| Komponen | Metode | Frekuensi | Retensi usulan | Perlindungan |
+|---|---|---|---|---|
+| Basis data MySQL | Dump terjadwal/fitur backup penyedia | Harian | 14 hari | Enkripsi dan salinan off-site |
+| Bukti pembayaran | Salinan arsip | Harian | 14 hari | Enkripsi dan akses terbatas |
+| Foto UMKM | Salinan arsip | Mingguan | 4 minggu | Lokasi backup terpisah |
+| Kode aplikasi | Git/GitHub privat | Setiap commit/tag rilis | Selama proyek | Repository privat |
+| Konfigurasi `.env` | Salinan manual terenkripsi | Saat berubah | Versi terakhir dan satu sebelumnya | Disimpan terpisah, akses terbatas |
+
+Parameter pemulihan (usulan)
+- RPO:24 jam.
+- RTO; 4 jam.
+- Uji pemulihan: sebelum go-live dan setiap 3 bulan ke staging.
+- Acuan: prinsip 3-2-1 (tiga salinan, dua media, satu di luar lokasi).
+
+Prosedur pemulihan
+1. Deteksi dan nyatakan insiden; catat waktu mulai.
+2. Isolasi penyebab dan ganti kredensial bila diduga bocor.
+3. Pilih backup terakhir yang valid.
+4. Pulihkan database dan berkas ke staging.
+5. Validasi jumlah reocrd, relasi foreign key, status langganan, dan pembayaran.
+6. Pindahkan ke produksi dan uji fungsi inti.
+7. Beri tahu pengguna terdampak sesuai prosedur insiden.
+8. Lakukan tinjauan pascainsiden dan perbarui registerr risiko.
+
+8. Kontrol pendukung
+- Validasi input sisi server: tipe, panjang, format, dan nilai yang diizinkan.
+- Gunakan Eloquent/query builder dengan parameter binding untuk mencegah SQL injection.
+- Output Blade di-escape; hindari output tanpa escape untuk input pengguna.
+- Validasi MIME dan isi berkas, bukan hanya ekstensi. Batas 2 MB adalah usulan pada dokumen sumber.
+- Batasi laju registrasi dan unggahan.
+- Terapkan header keamanan jika hosting mendukung.
+- Audit log mencatat login gagal, verifikasi UMKM, perubahan status pembayaran/langganan, dan perubahan role; jangan mencatat password atau isi bukti.
+- `APP_DEBUG` nonaktif di produksi; `.env` dan direktori sistem tidak dapat diakses melalui web.
+- Perbarui Laravel, PHP, dan dependensi secara berkala.
+
+9. Register risiko
+Terdapat 15 risiko pada `register-risiko.csv`. Skor awal terdiri dari 10 risiko Tinggi dan 5 Sedang. Skor sisa dalam dokumen sumber hanya boleh digunakan jika kontrol sudah diterapkan dan lulus uji.
+
+

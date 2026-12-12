@@ -1,0 +1,52 @@
+# Klasifikasi Data UMKMGo
+
+1. Skema klasifikasi
+
+| Tingkat | Definisi | Aturan utama |
+|---|---|---|
+| Publik | Informasi yang memang ditampilkan pada portal setelah diverifikasi admin | Dapat dilihat tanpa login setelah verifikasi |
+| Internal | Informasi pengelolaan layanan yang tidak ditampilkan kepada publik | Hanya pengguna terautentikasi sesuai peran |
+| Rahasia | Data akun, data pribadi, dan status layanan milik pengguna | Akses pemilik data dan admin sesuai matriks |
+| Sangat Rahasia | Data keuangan, bukti transaksi, dan rahasia sistem | Akses sangat terbatas; penyimpanan privat dan perlindungan tambahan |
+
+ 2. Klasifikasi tujuh entitas
+
+| Entitas | Atribut penting | Klasifikasi | Ketentuan |
+|---|---|---|---|
+| User | nama, email, password (hash), role | Rahasia | Password hash diperlakukan Sangat Rahasia; tidak ditampilkan, diekspor, atau dicatat di log |
+| UMKM | nama_umkm, deskripsi, alamat, no_whatsapp, instagram, status_verifikasi | Publik bersyarat | Sebelum terverifikasi berstatus Internal; alamat dan WhatsApp dipublikasikan dengan persetujuan pelaku UMKM |
+| Kategori | nama_kategori, deskripsi | Publik | Dapat dilihat publik |
+| Paket Langganan | nama_paket, harga, durasi, status_paket | Internal | Ditinjau ulang menjadi Publik jika daftar harga dipajang pada halaman publik |
+| Langganan | tanggal_mulai, tanggal_berakhir, status_langganan | Rahasia | Hanya pemilik data dan admin sesuai hak akses |
+| Pembayaran | tanggal_pembayaran, jumlah_pembayaran, bukti_pembayaran, status_pembayaran | Sangat Rahasia | Bukti transfer dapat memuat nama dan nomor rekening pengirim |
+| Foto UMKM | nama_file, keterangan | Publik bersyarat | Publik setelah UMKM terverifikasi |
+
+3. Aset pendukung
+
+| Aset | Klasifikasi |
+|---|---|
+| Berkas bukti transfer | Sangat Rahasia |
+| Berkas foto UMKM | Mengikuti Foto UMKM (Publik bersyarat) |
+| Cadangan basis data dan berkas | Sangat Rahasia |
+| `.env`, `APP_KEY`, kredensial basis data | Sangat Rahasia |
+| Sesi dan cookie | Rahasia |
+| Log aplikasi dan audit | Rahasia |
+| Kode sumber dan repository | Internal |
+
+
+4. Aturan penanganan
+
+- Transmisi data non-publik wajib melalui HTTPS.
+- Data Rahasia dan Sangat Rahasia tidak boleh dimasukkan ke URL, query string, atau log.
+- Password disimpan sebagai hash satu arah, bukan teks asli.
+- Bukti pembayaran disimpan di storage privat di luar direktori publik dan diakses melalui controller yang memeriksa otorisasi.
+- Cadangan yang memuat data sensitif harus dienkripsi dan aksesnya dibatasi.
+- Penghapusan mengikuti retensi yang ditetapkan organisasi; retensi data pribadi masih perlu ditentukan.
+
+5. Aktor
+
+- Pengunjung: tanpa akun, hanya mengakses portal publik.
+- Pelaku UMKM: memiliki akun, mengelola profil, memilih paket, dan mengunggah bukti pembayaran.
+- Admin: memverifikasi UMKM dan pembayaran serta mengelola kategori, paket, dan langganan.
+
+

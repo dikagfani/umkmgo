@@ -1,0 +1,61 @@
+
+1. Tujuan
+Menjaga kerahasiaan, integritas, dan ketersediaan data UMKMGo serta memastikan data hanya dapat diakses oleh pengguna yang berwenang.
+
+ 2. Klasifikasi data
+
+UMKMGo menggunakan empat tingkat klasifikasi:
+
+| Klasifikasi | Contoh |
+|---|---|
+| Publik | Kategori dan informasi UMKM yang sudah diverifikasi |
+| Internal | Paket langganan dan data pengelolaan yang tidak ditampilkan publik |
+| Rahasia | Data akun, data pribadi, status langganan, sesi/cookie |
+| Sangat Rahasia | Data pembayaran, bukti transfer, password hash, `.env`, `APP_KEY`, kredensial DB, dan backup |
+
+Data UMKM dan Foto UMKM adalah **Publik bersyarat**: hanya dapat ditampilkan setelah verifikasi admin. Data UMKM yang belum terverifikasi tetap Internal.
+
+3. Matriks hak akses
+
+Notasi: R = Read, C = Create, U = Update, D = Delete, V = Verifikasi. “Milik sendiri” berarti record terhubung dengan akun yang sedang login.
+
+| Data | Pengunjung | Pelaku UMKM | Admin |
+|---|---|---|---|
+| User | C (registrasi; role dikunci server) | R, U (akun sendiri) | R |
+| UMKM | R (terverifikasi) | R, C, U (milik sendiri) | R, C, U, D, V |
+| Kategori | R | R | R, C, U, D |
+| Paket Langganan | - | R | R, C, U, D |
+| Langganan | - | R, C (milik sendiri) | R, U |
+| Pembayaran | - | R, C (milik sendiri) | R, U, V |
+| Foto UMKM | R (terverifikasi) | R, C, U, D (milik sendiri) | R, D |
+
+4. Aturan akses
+1. Default deny: semua rute selain portal publik memerlukan login; rute admin hanya untuk admin.
+2. Pengunjung hanya melihat UMKM dan foto yang sudah terverifikasi.
+3. Kepemilikan record diperiksa di server, bukan hanya dengan menyembunyikan tombol/menu.
+4. Atribut sensitif seperti role, id_user, status_verifikasi, status_langganan, status_pembayaran, dan jumlah_pembayaran tidak boleh ditentukan dari input pelaku UMKM.
+5. Pelaku mengunggah bukti pembayaran; admin melakukan verifikasi.
+6. Akun admin dibuat di luar registrasi publik, bersifat individual, dan tidak digunakan bersama.
+
+5. Arsitektur kontrol
+- **Autentikasi:** login untuk akses non-publik, registrasi terkendali, password hash, throttling, manajemen sesi, CSRF.
+- **Otorisasi:** RBAC server-side, default deny, Policy/Gate untuk kepemilikan, filter publik berdasarkan status verifikasi.
+- **Enkripsi:** HTTPS untuk transmisi, storage privat untuk bukti pembayaran, `.env` dan kredensial tidak masuk repository, backup terenkripsi.
+- **Backup:** database harian, bukti pembayaran harian, foto mingguan (semua frekuensi/retensi merupakan usulan yang harus disetujui).
+
+6. Register risiko
+Register risiko terdiri dari 15 risiko dengan skala kemungkinan dan dampak 1–5. Skor = K × D.
+- Rendah: 1–5.
+- Sedang: 6–11.
+- Tinggi: 12–25.
+
+Penilaian awal: 10 Tinggi dan 5 Sedang. Penilaian sisa dalam dokumen sumber (0 Tinggi, 12 Sedang, 3 Rendah) hanya berlaku jika kontrol benar-benar diterapkan dan lulus pengujian. Gunakan `../Materi-13/register-risiko.csv` sebagai daftar risiko terstruktur.
+
+7. Pengujian dan bukti
+Rencana pengujian memiliki 32 test case. Seluruh hasil aktual pada dokumen sumber berstatus **Belum diuji**. Catat hasil nyata pada `rencana-uji-kontrol-akses.csv` setelah prototipe tersedia. Sertakan screenshot, respons HTTP, atau bukti kueri database yang aman dan sudah disanitasi.
+
+8. Prinsip keamanan repository
+- Jangan commit `.env`, `APP_KEY`, password, token, kredensial, bukti transfer, atau data pribadi.
+- Gunakan repository privat untuk kode dan artefak internal.
+- Aktifkan autentikasi dua faktor anggota repository.
+- Jika rahasia terlanjur ter-commit, cabut/ganti rahasia tersebut; menghapus file pada commit terbaru saja tidak cukup.

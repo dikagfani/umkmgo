@@ -5,8 +5,8 @@ proyek UMKMGo. Source code aplikasi Laravel dikelola terpisah di
 repository: https://github.com/dikagfani/goumkm
 
 ## Struktur (Architecture Repository)
-| Folder | Fase ADM | Artefak |
-|---|---|---|
+| Folder |
+|---|
 | 00_Preliminary |
 | 01_Business | 
 | 02_Data |
